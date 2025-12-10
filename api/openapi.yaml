@@ -1,0 +1,511 @@
+openapi: 3.0.3
+info:
+  title: Authentication Service API
+  description: |
+    A comprehensive authentication service providing user registration, login, account activation, 
+    and profile management with JWT-based authentication. The service includes health monitoring
+    and supports multiple databases (MongoDB, MySQL, Redis) with RabbitMQ messaging.
+  version: 1.0.0
+  contact:
+    name: API Support
+    email: support@contagious.com
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+  - url: https://api.contagious.com
+    description: Production server
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health Check
+      description: Checks the health status of the service and its dependencies (MongoDB, Redis, RabbitMQ)
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              examples:
+                healthy:
+                  summary: Healthy service response
+                  value:
+                    success: true
+                    data:
+                      status: "ok"
+                      version: "1.0.0"
+                      details:
+                        go_version: "go1.24.1"
+                        os: "darwin"
+                        arch: "amd64"
+                    message: "Health check completed"
+        '400':
+          description: Service is unhealthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unhealthy:
+                  summary: Unhealthy service response
+                  value:
+                    success: false
+                    error: "Health check failed for MongoDB"
+                    message: "Health check failed for MongoDB"
+
+  /api/v1/auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: User Registration
+      description: Register a new user account with email, password, and personal information
+      operationId: register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            examples:
+              valid_registration:
+                summary: Valid registration request
+                value:
+                  email: "user@example.com"
+                  password: "SecurePassword123"
+                  first_name: "John"
+                  last_name: "Doe"
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              examples:
+                registration_success:
+                  summary: Successful registration
+                  value:
+                    success: true
+                    data:
+                      user:
+                        id: "550e8400-e29b-41d4-a716-446655440000"
+                        email: "user@example.com"
+                        first_name: "John"
+                        last_name: "Doe"
+                        created_at: "2024-01-15T10:30:00Z"
+                        updated_at: "2024-01-15T10:30:00Z"
+                    message: "User registered successfully"
+        '400':
+          description: Invalid request data or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                validation_error:
+                  summary: Validation error
+                  value:
+                    success: false
+                    error: "Validation error"
+                    message: "email is required"
+        '409':
+          description: User already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                user_exists:
+                  summary: User already exists
+                  value:
+                    success: false
+                    error: "User already exists"
+                    message: "User already exists"
+
+  /api/v1/auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: User Login
+      description: Authenticate user with email and password, returns JWT token
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              valid_login:
+                summary: Valid login request
+                value:
+                  email: "user@example.com"
+                  password: "SecurePassword123"
+      responses:
+        '200':
+          description: User logged in successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+              examples:
+                login_success:
+                  summary: Successful login
+                  value:
+                    success: true
+                    data:
+                      token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                      user:
+                        id: "550e8400-e29b-41d4-a716-446655440000"
+                        email: "user@example.com"
+                        first_name: "John"
+                        last_name: "Doe"
+                        created_at: "2024-01-15T10:30:00Z"
+                        updated_at: "2024-01-15T10:30:00Z"
+                    message: "User logged in successfully"
+        '400':
+          description: Invalid request data or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_credentials:
+                  summary: Invalid credentials
+                  value:
+                    success: false
+                    error: "Invalid credentials"
+                    message: "Invalid credentials"
+        '502':
+          description: Login service error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/auth/verify:
+    get:
+      tags:
+        - Authentication
+      summary: Account Activation
+      description: Activate user account using email verification token
+      operationId: activateAccount
+      parameters:
+        - name: token
+          in: query
+          required: true
+          description: Account activation token
+          schema:
+            type: string
+            example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        - name: email
+          in: query
+          required: true
+          description: User email address
+          schema:
+            type: string
+            format: email
+            example: "user@example.com"
+      responses:
+        '200':
+          description: Account activated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+              examples:
+                activation_success:
+                  summary: Account activated
+                  value:
+                    success: true
+                    data: null
+                    message: "Account activated successfully"
+        '400':
+          description: Invalid activation token or email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_token:
+                  summary: Invalid activation data
+                  value:
+                    success: false
+                    error: "Invalid request"
+                    message: "Activation token is required"
+
+  /api/v1/auth/profile:
+    get:
+      tags:
+        - Authentication
+      summary: Get User Profile
+      description: Get the authenticated user's profile information
+      operationId: getProfile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
+              examples:
+                profile_success:
+                  summary: User profile
+                  value:
+                    success: true
+                    data:
+                      user:
+                        id: "550e8400-e29b-41d4-a716-446655440000"
+                        email: "user@example.com"
+                        first_name: "John"
+                        last_name: "Doe"
+                        created_at: "2024-01-15T10:30:00Z"
+                        updated_at: "2024-01-15T10:30:00Z"
+                    message: "User retrieved successfully"
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                unauthorized:
+                  summary: Unauthorized access
+                  value:
+                    success: false
+                    error: "Unauthorized"
+                    message: "No user ID in context"
+        '400':
+          description: Failed to retrieve user data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from login endpoint
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+        - first_name
+        - last_name
+      properties:
+        email:
+          type: string
+          format: email
+          description: User's email address
+          example: "user@example.com"
+        password:
+          type: string
+          minLength: 8
+          description: User's password (minimum 8 characters)
+          example: "SecurePassword123"
+        first_name:
+          type: string
+          description: User's first name
+          example: "John"
+        last_name:
+          type: string
+          description: User's last name
+          example: "Doe"
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          description: User's email address
+          example: "user@example.com"
+        password:
+          type: string
+          description: User's password
+          example: "SecurePassword123"
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique user identifier (UUID)
+          example: "550e8400-e29b-41d4-a716-446655440000"
+        email:
+          type: string
+          format: email
+          description: User's email address
+          example: "user@example.com"
+        first_name:
+          type: string
+          description: User's first name
+          example: "John"
+        last_name:
+          type: string
+          description: User's last name
+          example: "Doe"
+        created_at:
+          type: string
+          format: date-time
+          description: Account creation timestamp
+          example: "2024-01-15T10:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: "2024-01-15T10:30:00Z"
+
+    AuthData:
+      type: object
+      properties:
+        token:
+          type: string
+          description: JWT authentication token
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        user:
+          $ref: '#/components/schemas/User'
+
+    ProfileData:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+
+    HealthData:
+      type: object
+      properties:
+        status:
+          type: string
+          description: Overall health status
+          example: "ok"
+        version:
+          type: string
+          description: Service version
+          example: "1.0.0"
+        details:
+          type: object
+          description: Additional system information
+          properties:
+            go_version:
+              type: string
+              example: "go1.24.1"
+            os:
+              type: string
+              example: "darwin"
+            arch:
+              type: string
+              example: "amd64"
+
+    AuthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Indicates if the request was successful
+          example: true
+        data:
+          $ref: '#/components/schemas/AuthData'
+        message:
+          type: string
+          description: Human-readable success message
+          example: "User logged in successfully"
+
+    ProfileResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Indicates if the request was successful
+          example: true
+        data:
+          $ref: '#/components/schemas/ProfileData'
+        message:
+          type: string
+          description: Human-readable success message
+          example: "User retrieved successfully"
+
+    HealthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Indicates if the request was successful
+          example: true
+        data:
+          $ref: '#/components/schemas/HealthData'
+        message:
+          type: string
+          description: Human-readable success message
+          example: "Health check completed"
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Indicates if the request was successful
+          example: true
+        data:
+          type: object
+          nullable: true
+          description: Response data (may be null for simple operations)
+        message:
+          type: string
+          description: Human-readable success message
+          example: "Operation completed successfully"
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Indicates if the request was successful
+          example: false
+        error:
+          type: string
+          description: Error type or message
+          example: "Validation error"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "Invalid request data"
+        details:
+          type: object
+          description: Additional error details (optional)
+
+tags:
+  - name: Health
+    description: Service health monitoring endpoints
+  - name: Authentication
+    description: User authentication and account management endpoints
+
+# Additional metadata
+externalDocs:
+  description: Find more info about the Authentication Service
+  url: https://github.com/wishwaprabodha/AuthenticationService

@@ -1,0 +1,77 @@
+app_name: "test_authentication_service"
+version: "test"
+port: "8080"
+log_level: "debug"
+host: "http://localhost:8080"
+
+mysql:
+  host: "localhost"
+  port: 3306
+  user: "test_user"
+  password: "test_password"
+  name: "test_auth_db"
+
+mongodb:
+  uri: "mongodb://localhost:27017"
+  host: "localhost"
+  port: 27017
+  user: "test_user"
+  password: "test_password"
+  database: "test_auth_db"
+
+redis:
+  host: "localhost"
+  port: "6379"
+  password: "test_password"
+  db: 1  # Use different DB for testing
+  socket_timeout: 3000
+  ttl: 3600
+
+rabbitmq:
+  host: "localhost"
+  port: 5672
+  user: "test_user"
+  password: "test_password"
+  name: "testAuthService"
+  vhost: "test_vhost"
+  exchanges:
+    - name: "test_auth_exchange"
+      type: "topic"
+      durable: true
+      auto_delete: false
+      internal: false
+      arguments: {}
+  consumers:
+    - tag: "test_account_create"
+      exchange: "test_auth_exchange"
+      exchange_type: "topic"
+      queue: "test_account_created_queue"
+      routing_key: "event_account_created"
+      prefetch: 1
+      auto_ack: false
+      auto_delete: false
+      durable: true
+      enable: true
+      retry:
+        enable: true
+        exchange: "test_account_created_retry_queue"
+        max_attempts: 3
+        delay: 10
+  publishers:
+    - tag: "test_account_created_publisher"
+      exchange: "test_auth_exchange"
+      kind: "topic"
+      routing_key: "event_account_created"
+      durable: true
+      enable: true
+
+jwt:
+  secret: "test-secret-key-for-jwt-testing-only-never-use-in-production"
+  algorithm: "HS256"
+  expiration: 3600
+
+sendgrid:
+  api_key: "test-sendgrid-api-key"
+  sender_name: "Test Sender"
+  sender_email: "test@example.com"
+  sender_id: 1

@@ -1,0 +1,680 @@
+{
+  "info": {
+    "name": "GoAuth - Authentication Service",
+    "description": "Complete API collection for GoAuth microservice-ready authentication service with JWT-based authentication, MongoDB/MySQL support, Redis caching, and RabbitMQ messaging.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "version": "1.0.0"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Check service health and dependencies (MongoDB, Redis, RabbitMQ)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Public - Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.user && jsonData.data.user.id) {",
+                  "        pm.environment.set(\"userId\", jsonData.data.user.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"SecurePassword123\",\n  \"first_name\": \"John\",\n  \"last_name\": \"Doe\",\n  \"role\": \"user\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "register"]
+            },
+            "description": "Register a new user account. Sends verification email. Rate limited per IP.\n\n**Request Body:**\n- email (required): Valid email address\n- password (required): Minimum 8 characters\n- first_name (required): User's first name\n- last_name (required): User's last name\n- role (optional): \"user\" or \"admin\" (defaults to \"user\")\n\n**Response:** User object without password"
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    var jsonData = pm.response.json();",
+                  "    if (jsonData.data && jsonData.data.token) {",
+                  "        pm.environment.set(\"token\", jsonData.data.token);",
+                  "    }",
+                  "    if (jsonData.data && jsonData.data.user && jsonData.data.user.id) {",
+                  "        pm.environment.set(\"userId\", jsonData.data.user.id);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"password\": \"SecurePassword123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "description": "Authenticate user and receive JWT token. Logs IP address and user agent. Rate limited per IP.\n\n**Request Body:**\n- email (required): User's email\n- password (required): User's password\n\n**Response:** JWT token and user object\n\n**Notes:** Token is automatically saved to environment variable for subsequent requests"
+          },
+          "response": []
+        },
+        {
+          "name": "Activate Account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/verify?token=activation-token-here&email=user@example.com",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "verify"],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "activation-token-here",
+                  "description": "Activation token from email"
+                },
+                {
+                  "key": "email",
+                  "value": "user@example.com",
+                  "description": "User's email address"
+                }
+              ]
+            },
+            "description": "Activate user account using the token sent via email after registration.\n\n**Query Parameters:**\n- token (required): Activation token from email\n- email (required): User's email address"
+          },
+          "response": []
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/forgot-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "forgot-password"]
+            },
+            "description": "Request a password reset email. Rate limited per IP.\n\n**Request Body:**\n- email (required): User's email address\n\n**Response:** Success message (same response whether email exists or not for security)"
+          },
+          "response": []
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"reset-token-from-email\",\n  \"new_password\": \"NewSecurePassword123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/reset-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "reset-password"]
+            },
+            "description": "Reset password using token from email.\n\n**Request Body:**\n- token (required): Reset token from email\n- new_password (required): New password (minimum 8 characters)"
+          },
+          "response": []
+        },
+        {
+          "name": "Confirm Email Change",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"email-change-token-from-email\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/change-email/confirm",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "change-email", "confirm"]
+            },
+            "description": "Confirm email change using token sent to new email address.\n\n**Request Body:**\n- token (required): Email change confirmation token"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Protected - User Profile",
+      "item": [
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "profile"]
+            },
+            "description": "Get authenticated user's profile information.\n\n**Headers:**\n- Authorization: Bearer <token>\n\n**Response:** User object with id, email, first_name, last_name, role_name, created_at, updated_at"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"John\",\n  \"last_name\": \"Smith\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "profile"]
+            },
+            "description": "Update user profile information (first name and last name).\n\n**Headers:**\n- Authorization: Bearer <token>\n\n**Request Body:**\n- first_name (optional): New first name\n- last_name (optional): New last name\n\n**Response:** Updated user object"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Account Activity",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/profile/activity",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "profile", "activity"]
+            },
+            "description": "Get user's account activity logs (last 50 activities).\n\n**Headers:**\n- Authorization: Bearer <token>\n\n**Response:** Array of activity logs with timestamps, actions, IP addresses, and user agents"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Protected - Password Management",
+      "item": [
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"old_password\": \"SecurePassword123\",\n  \"new_password\": \"NewSecurePassword456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/change-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "change-password"]
+            },
+            "description": "Change password for authenticated user (requires old password).\n\n**Headers:**\n- Authorization: Bearer <token>\n\n**Request Body:**\n- old_password (required): Current password\n- new_password (required): New password (minimum 8 characters, must be different from old password)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Protected - Email Management",
+      "item": [
+        {
+          "name": "Request Email Change",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_email\": \"newemail@example.com\",\n  \"password\": \"SecurePassword123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/change-email/request",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "change-email", "request"]
+            },
+            "description": "Request email change. Sends verification email to new address.\n\n**Headers:**\n- Authorization: Bearer <token>\n\n**Request Body:**\n- new_email (required): New email address\n- password (required): Current password for verification\n\n**Response:** Success message (verification email sent to new address)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Protected - Account Management",
+      "item": [
+        {
+          "name": "Deactivate Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/deactivate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "deactivate"]
+            },
+            "description": "Deactivate user account (can be reactivated by admin).\n\n**Headers:**\n- Authorization: Bearer <token>\n\n**Response:** Success message"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Account",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/delete",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "delete"]
+            },
+            "description": "Permanently delete user account (cannot be undone).\n\n**Headers:**\n- Authorization: Bearer <token>\n\n**Response:** Success message"
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "logout"]
+            },
+            "description": "Logout user and invalidate JWT token.\n\n**Headers:**\n- Authorization: Bearer <token>\n\n**Response:** Success message\n\n**Note:** Token is removed from Redis cache"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Statistics",
+      "item": [
+        {
+          "name": "Get Stats",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text",
+                "description": "Admin JWT token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/stats",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "stats"]
+            },
+            "description": "Get dashboard statistics (requires admin role).\n\n**Headers:**\n- Authorization: Bearer <admin-token>\n\n**Response:** Dashboard statistics including user counts, activity metrics, etc."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - User Management",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text",
+                "description": "Admin JWT token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users?page=1&limit=20&status=active&search=",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "description": "Page number (default: 1)"
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "description": "Items per page (default: 20)"
+                },
+                {
+                  "key": "status",
+                  "value": "active",
+                  "description": "Filter by status (active, pending, deactivated, locked)"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Search by email or name"
+                }
+              ]
+            },
+            "description": "Get paginated list of users with optional filters (requires admin role).\n\n**Headers:**\n- Authorization: Bearer <admin-token>\n\n**Query Parameters:**\n- page (optional): Page number (default: 1)\n- limit (optional): Items per page (default: 20)\n- status (optional): Filter by user status\n- search (optional): Search by email or name\n\n**Response:** Paginated list of users with metadata"
+          },
+          "response": []
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text",
+                "description": "Admin JWT token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users", "{{userId}}"]
+            },
+            "description": "Get detailed information about a specific user (requires admin role).\n\n**Headers:**\n- Authorization: Bearer <admin-token>\n\n**Path Parameters:**\n- id: User ID\n\n**Response:** User object with full details"
+          },
+          "response": []
+        },
+        {
+          "name": "Update User Status",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text",
+                "description": "Admin JWT token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"active\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{userId}}/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users", "{{userId}}", "status"]
+            },
+            "description": "Update user status (requires admin role).\n\n**Headers:**\n- Authorization: Bearer <admin-token>\n\n**Path Parameters:**\n- id: User ID\n\n**Request Body:**\n- status (required): New status (active, pending, deactivated, locked)\n\n**Response:** Success message"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text",
+                "description": "Admin JWT token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{userId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users", "{{userId}}"]
+            },
+            "description": "Permanently delete a user (requires admin role).\n\n**Headers:**\n- Authorization: Bearer <admin-token>\n\n**Path Parameters:**\n- id: User ID\n\n**Response:** Success message"
+          },
+          "response": []
+        },
+        {
+          "name": "Reset User Password (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text",
+                "description": "Admin JWT token"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"new_password\": \"AdminResetPassword123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{userId}}/reset-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users", "{{userId}}", "reset-password"]
+            },
+            "description": "Admin operation to reset a user's password (requires admin role).\n\n**Headers:**\n- Authorization: Bearer <admin-token>\n\n**Path Parameters:**\n- id: User ID\n\n**Request Body:**\n- new_password (required): New password (minimum 8 characters)\n\n**Response:** Success message"
+          },
+          "response": []
+        },
+        {
+          "name": "Get User Audit Logs",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text",
+                "description": "Admin JWT token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users/{{userId}}/logs?limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "users", "{{userId}}", "logs"],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Number of logs to retrieve (default: 50)"
+                }
+              ]
+            },
+            "description": "Get audit logs for a specific user (requires admin role).\n\n**Headers:**\n- Authorization: Bearer <admin-token>\n\n**Path Parameters:**\n- id: User ID\n\n**Query Parameters:**\n- limit (optional): Number of logs to retrieve (default: 50)\n\n**Response:** Array of audit log entries with timestamps, actions, and metadata"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Roles & Permissions",
+      "item": [
+        {
+          "name": "Get Roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text",
+                "description": "Admin JWT token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/roles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "roles"]
+            },
+            "description": "Get all available roles in the system (requires admin role).\n\n**Headers:**\n- Authorization: Bearer <admin-token>\n\n**Response:** Array of role objects"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Permissions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text",
+                "description": "Admin JWT token"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/permissions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "admin", "permissions"]
+            },
+            "description": "Get all available permissions in the system (requires admin role).\n\n**Headers:**\n- Authorization: Bearer <admin-token>\n\n**Response:** Array of permission objects"
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

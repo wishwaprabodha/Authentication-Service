@@ -1,0 +1,111 @@
+app_name: "${APP_NAME}"
+version: "${APP_VERSION}"
+port: "${APP_PORT}"
+log_level: "${LOG_LEVEL}"
+host: "${APP_HOST}"
+uptrace_dsn: "${UPTRACE_DSN}"
+environment: "${ENVIRONMENT}"
+
+mysql:
+  host: "${MYSQL_HOST}"
+  port: ${MYSQL_PORT}
+  user: "${MYSQL_USER}"
+  password: "${MYSQL_PASSWORD}"
+  name: "${MYSQL_DB}"
+
+mongodb:
+  uri: "${MONGO_URI}"
+  database: "${MONGO_DB}"
+
+redis:
+  host: "${REDIS_HOST}"
+  port: "${REDIS_PORT}"
+  password: "${REDIS_PASSWORD}"
+  username: "${REDIS_USERNAME}"
+  db: ${REDIS_DB}
+  socket_timeout: ${REDIS_SOCKET_TIMEOUT}
+  ttl: ${REDIS_TTL}
+
+rabbitmq:
+  host: "${RMQ_HOST}"
+  port: ${RMQ_PORT}
+  user: "${RMQ_USER}"
+  password: "${RMQ_PASSWORD}"
+  name: "${RMQ_NAME}"
+  vhost: "${RMQ_VHOST}"
+  exchanges:
+    - name: "${RMQ_EXCHANGE_NAME}"
+      type: "${RMQ_EXCHANGE_TYPE}"
+      durable: ${RMQ_EXCHANGE_DURABLE}
+      auto_delete: ${RMQ_EXCHANGE_AUTO_DELETE}
+      internal: ${RMQ_EXCHANGE_INTERNAL}
+      arguments: {}
+  consumers:
+    - tag: "account_create"
+      exchange: "${RMQ_EXCHANGE_NAME}"
+      exchange_type: "${RMQ_EXCHANGE_TYPE}"
+      queue: "account_created_queue"
+      routing_key: "event_account_created"
+      prefetch: 1
+      auto_ack: false
+      auto_delete: false
+      durable: true
+      enable: true
+      retry:
+        enable: true
+        exchange: "account_created_retry_queue"
+        max_attempts: 3
+        delay: 10
+    - tag: "account_login"
+      exchange: "${RMQ_EXCHANGE_NAME}"
+      exchange_type: "${RMQ_EXCHANGE_TYPE}"
+      queue: "account_login_queue"
+      routing_key: "event_account_login"
+      prefetch: 1
+      auto_ack: false
+      auto_delete: false
+      durable: true
+      enable: true
+      retry:
+        enable: true
+        exchange: "account_login_retry_queue"
+        max_attempts: 3
+        delay: 10
+
+  publishers:
+    - tag: "account_created_publisher"
+      exchange: "${RMQ_EXCHANGE_NAME}"
+      kind: "${RMQ_EXCHANGE_TYPE}"
+      routing_key: "event_account_created"
+      durable: true
+      enable: true
+    - tag: "account_login_publisher"
+      exchange: "${RMQ_EXCHANGE_NAME}"
+      kind: "${RMQ_EXCHANGE_TYPE}"
+      routing_key: "event_account_login"
+      durable: true
+      enable: true
+
+jwt:
+  secret: "${JWT_SECRET}"
+  algorithm: "${JWT_ALGORITHM}"
+  expiration: ${JWT_EXPIRATION}
+
+sendgrid:
+  api_key: "${SENDGRID_API_KEY}"
+  sender_name: "${SENDGRID_SENDER_NAME}"
+  sender_email: "${SENDGRID_SENDER_EMAIL}"
+  sender_id: "${SENDGRID_SENDER_ID}"
+
+sso:
+  google:
+    client_id: "${GOOGLE_CLIENT_ID}"
+    client_secret: "${GOOGLE_CLIENT_SECRET}"
+    redirect_url: "${GOOGLE_REDIRECT_URL}"
+  auth0:
+    domain: "${AUTH0_DOMAIN}"
+    client_id: "${AUTH0_CLIENT_ID}"
+    client_secret: "${AUTH0_CLIENT_SECRET}"
+    callback_url: "${AUTH0_CALLBACK_URL}"
+  frontend_url: "${FRONTEND_URL}"
+  state_secret: "${SSO_STATE_SECRET}"
